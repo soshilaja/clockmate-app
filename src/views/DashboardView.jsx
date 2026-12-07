@@ -8,7 +8,8 @@ import {
   AlertCircle,
   RefreshCw,
 } from "lucide-react";
-import { queueEvent } from "../utils/indexedDB";
+import { queueEvent, markEventSynced, clearSyncedEvents } from "../utils/indexedDB";
+import { apiFetch, clearSession } from "../utils/session";
 import {
   formatTime,
   formatDate,
@@ -20,7 +21,6 @@ import OfflineStatus from "../components/OfflineStatus";
 // Configuration
 const AUTO_LOGOUT_DELAY = 5000; // 5 seconds
 const MESSAGE_DISPLAY_DURATION = 4000; // 4 seconds
-const SHOW_DEBUG_PANEL = true; // Force show for debugging
 
 /**
  * Converts a timestamp string into a "YYYY-MM-DD" string
@@ -131,9 +131,7 @@ export default function DashboardView({ session, isOnline }) {
     setError("");
 
     try {
-      const url = `/api/clock/logs/${session.user.userId}`;
-
-      const res = await fetch(url);
+      const res = await apiFetch(`clock/logs/${session.user.userId}`);
 
       if (res.ok) {
         const result = await res.json();
@@ -179,9 +177,7 @@ export default function DashboardView({ session, isOnline }) {
     }
 
     logoutTimerRef.current = setTimeout(() => {
-      localStorage.removeItem("session");
-      localStorage.removeItem("selectedEmployee");
-      window.dispatchEvent(new Event("storage"));
+      clearSession();
       navigate("/");
     }, AUTO_LOGOUT_DELAY);
   }, [navigate]);
@@ -225,9 +221,12 @@ export default function DashboardView({ session, isOnline }) {
     };
 
     try {
-      // 1. Queue event for offline support
+      // 1. Save locally first so the event survives a failed request.
+      // If the direct POST below succeeds it is marked synced, so the
+      // background sync never sends it a second time.
+      let queuedId = null;
       try {
-        await queueEvent(event);
+        queuedId = await queueEvent(event);
       } catch (queueError) {
         console.error("Queue Error:", queueError);
         showMessage("Warning: Offline backup failed", true);
@@ -247,14 +246,17 @@ export default function DashboardView({ session, isOnline }) {
 
       if (isOnline) {
         try {
-          const res = await fetch(`/api/clock/event`, {
+          const res = await apiFetch("clock/event", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
             body: JSON.stringify(event),
           });
 
           if (res.ok) {
             await res.json();
+            if (queuedId !== null) {
+              await markEventSynced(queuedId);
+              await clearSyncedEvents();
+            }
             showMessage(`Successfully clocked ${type}`); // Wait a bit before fetching to ensure DB is updated
 
             setTimeout(async () => {

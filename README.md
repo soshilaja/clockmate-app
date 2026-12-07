@@ -9,8 +9,7 @@ A full-stack web application for managing employee clock-in/clock-out times with
 - ✅ Clock in/out functionality
 - ✅ View today's total hours
 - ✅ View activity history
-- ✅ Offline support with auto-sync
-- ✅ Cached credentials (12-hour expiry)
+- ✅ Offline clock in/out with auto-sync
 
 ### Admin Features
 - ✅ Approve/reject employee signups
@@ -20,7 +19,6 @@ A full-stack web application for managing employee clock-in/clock-out times with
 - ✅ Manage employee accounts
 
 ### Technical Features
-- ✅ PWA-ready offline support
 - ✅ IndexedDB for local storage
 - ✅ Auto-sync when connection restored
 - ✅ Responsive design (mobile & desktop)
@@ -82,11 +80,12 @@ clockmate-frontend/
 │   ├── views/
 │   │   ├── LoginView.jsx           # Employee login
 │   │   ├── SignupView.jsx          # Employee registration
-│   │   ├── AdminLoginView.jsx      # Admin Google OAuth
+│   │   ├── AdminLoginView.jsx      # Admin PIN login
 │   │   ├── DashboardView.jsx       # Employee dashboard
 │   │   └── AdminDashboardView.jsx  # Admin panel
 │   ├── utils/
-│   │   ├── indexedDB.js            # IndexedDB operations
+│   │   ├── indexedDB.js            # Offline event queue
+│   │   ├── session.js              # Session storage + API helper
 │   │   ├── syncManager.js          # Offline sync logic
 │   │   └── timeUtils.js            # Time formatting utilities
 │   ├── App.jsx                     # Main app component
@@ -95,7 +94,6 @@ clockmate-frontend/
 ├── .env.example                    # Environment variables template
 ├── package.json                    # Dependencies
 ├── vite.config.js                  # Vite configuration
-├── tailwind.config.js              # Tailwind CSS config
 └── README.md
 ```
 
@@ -114,9 +112,9 @@ VITE_API_URL=https://your-infinityfree-domain.com/api
 The frontend expects these backend endpoints:
 
 #### Authentication
-- `POST /auth/login` - Employee PIN login
+- `POST /auth/login` - Employee PIN login, returns `{ data: { userId, name, role, token } }`
 - `POST /auth/signup` - Employee registration
-- `GET /auth/google` - Google OAuth for admin
+- `POST /auth/pin-login` - Admin PIN login, returns `{ data: { userId, name, role: "admin", token } }`
 
 #### Clock Events
 - `POST /clock/event` - Record clock in/out
@@ -132,18 +130,19 @@ The frontend expects these backend endpoints:
 
 ## 📱 Offline Support
 
-The app uses IndexedDB to store:
-1. **Cached PINs** - For offline login (expires in 12 hours)
-2. **Queued Events** - Clock in/out events when offline
+Every clock event is first saved to an IndexedDB queue. If the request to the
+server succeeds, the queued copy is marked synced and removed. If it fails or
+the device is offline, the event stays queued and is retried on reconnect and
+every 30 seconds. Queued events are sent with `offline: true`.
 
-When the connection is restored, all queued events are automatically synced to the server.
+Logging in still needs a connection; PINs are not stored in the browser.
 
 ## 🎨 UI Components
 
 ### Views
 - **LoginView** - PIN-based authentication
 - **SignupView** - Employee self-registration
-- **AdminLoginView** - Google OAuth for admins
+- **AdminLoginView** - PIN login for admins (8 digits)
 - **DashboardView** - Employee clock in/out interface
 - **AdminDashboardView** - Admin management panel
 
@@ -167,7 +166,7 @@ npm run build
 
 3. Configure your backend API endpoints
 
-4. Update `.env` with your production API URL
+4. If the API is on a different origin, set `VITE_API_URL` in `.env` before building (see `.env.example`)
 
 ### Deploy Backend (PHP)
 
@@ -175,11 +174,14 @@ See the backend documentation for PHP/MySQL setup instructions.
 
 ## 🔒 Security Features
 
-- PIN-based authentication (6 digits)
-- Session management with localStorage
-- Google OAuth for admin access
-- Input validation on all forms
-- Secure API communication
+- PIN login (6 digits for employees, 8 for admins)
+- The login response's `token` is stored in the session and sent as
+  `Authorization: Bearer <token>` on every API call (`src/utils/session.js`)
+- Route guards in the UI by role
+
+The route guards only control what the UI shows. The PHP backend must verify
+the token, and the user's role, on every `/admin/*` and `/clock/*` endpoint,
+and should only let an employee read or write their own logs.
 
 ## 🧪 Testing
 

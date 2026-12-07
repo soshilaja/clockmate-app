@@ -1,17 +1,15 @@
 import { Link, useNavigate } from "react-router-dom";
 import { Settings } from "lucide-react";
 import { useState } from "react";
+import { clearSession } from "../utils/session";
 
 export default function Header({ session }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const navigate = useNavigate();
 
   const handleLogout = () => {
-    localStorage.removeItem("session");
-    localStorage.removeItem("selectedEmployee");
+    clearSession();
     setIsMenuOpen(false);
-    // Trigger storage event manually (storage event doesn't fire in same window)
-    window.dispatchEvent(new Event("storage"));
     navigate("/");
   };
 

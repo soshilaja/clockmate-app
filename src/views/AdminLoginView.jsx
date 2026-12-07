@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { apiFetch, saveSession } from '../utils/session';
 
-export default function AdminLoginView() {
+export default function AdminLoginView({ onLogin }) {
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
@@ -19,36 +20,25 @@ export default function AdminLoginView() {
     setError('');
 
     try {
-      // **Placeholder for your actual backend API call**
-      // Replace with your endpoint and method (e.g., fetch or axios POST)
-      // const API_URL = import.meta.env.VITE_API_URL;
-      const response = await fetch(`/api/auth/pin-login`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+      const response = await apiFetch("auth/pin-login", {
+        method: "POST",
         body: JSON.stringify({ pin }),
       });
 
-      const result = await response.json();
+      const result = await response.json().catch(() => ({}));
 
-      if (response.ok) {
-        
-        const { role, name } = result.data; 
-        
-        // Save session data and redirect
-        localStorage.setItem('session', JSON.stringify({ role: role, name: name}));
-        window.location.reload();
-        navigate('/admin', { replace: true });
+      if (response.ok && result.data?.role === "admin") {
+        const { userId, name, role, token } = result.data;
+        saveSession({ userId, name, role, token });
+        if (onLogin) onLogin();
+        navigate("/admin", { replace: true });
       } else {
-        // Handle API error messages
-        const errorMessage = result.data.message || 'Invalid PIN. Please try again.';
-        setError(errorMessage);
+        setError(result.data?.message || result.message || "Invalid PIN. Please try again.");
         setIsLoading(false);
       }
     } catch (err) {
-      console.error('Login error:', err);
-      setError('A connection error occurred. Please try again.');
+      console.error("Login error:", err);
+      setError("A connection error occurred. Please try again.");
       setIsLoading(false);
     }
   };

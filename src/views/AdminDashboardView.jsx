@@ -34,11 +34,9 @@ import {
   calculateTotalHours,
   groupLogsByDate,
 } from "../utils/timeUtils";
+import { apiFetch } from "../utils/session";
 
-// const API_URL =
-  // import.meta.env.VITE_API_URL || "https://your-infinityfree-domain.com/api";
-
-export default function AdminDashboardView({ session }) {
+export default function AdminDashboardView() {
   // State management
   const [pending, setPending] = useState([]);
   const [employees, setEmployees] = useState([]);
@@ -91,11 +89,7 @@ export default function AdminDashboardView({ session }) {
   // Fetch pending approvals
   const fetchPending = async () => {
     try {
-      const res = await fetch(`/api/admin/pending`, {
-        headers: {
-          Authorization: `Bearer ${session?.token}`,
-        },
-      });
+      const res = await apiFetch(`admin/pending`);
       if (res.ok) {
         const result = await res.json();
         setPending(result.data);
@@ -110,11 +104,7 @@ export default function AdminDashboardView({ session }) {
   const fetchEmployees = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/admin/employees`, {
-        headers: {
-          Authorization: `Bearer ${session?.token}`,
-        },
-      });
+      const res = await apiFetch(`admin/employees`);
       if (res.ok) {
         const result = await res.json();
         // Ensure data is an array before setting
@@ -135,11 +125,7 @@ export default function AdminDashboardView({ session }) {
   // Fetch dashboard statistics
   const fetchStats = async () => {
     try {
-      const res = await fetch(`/api/admin/stats`, {
-        headers: {
-          Authorization: `Bearer ${session?.token}`,
-        },
-      });
+      const res = await apiFetch(`admin/stats`);
       if (res.ok) {
         const result = await res.json();
         // console.log("Fetched stats:", result.data);
@@ -159,17 +145,13 @@ export default function AdminDashboardView({ session }) {
     if (!employee_id) return;
     try {
       setLoading(true);
-      let url = `/api/clock/logs/${employee_id}`;
+      let url = `clock/logs/${employee_id}`;
       if (startDate && endDate) {
         // API expects YYYY-MM-DD format, which is standard for <input type="date">
         url += `?start=${startDate}&end=${endDate}`;
       }
 
-      const res = await fetch(url, {
-        headers: {
-          Authorization: `Bearer ${session?.token}`,
-        },
-      });
+      const res = await apiFetch(url);
       if (res.ok) {
         const result = await res.json();
         // console.log("Fetched logs for employee:", result.data);
@@ -209,11 +191,8 @@ export default function AdminDashboardView({ session }) {
   const handleApprove = async (id, name) => {
     if (!confirm(`Approve ${name}?`)) return;
     try {
-      const res = await fetch(`/api/admin/approve/${id}`, {
+      const res = await apiFetch(`admin/approve/${id}`, {
         method: "POST",
-        headers: {
-          Authorization: `Bearer ${session?.token}`,
-        },
       });
       if (res.ok) {
         showMessage(`${name} approved successfully`, "success");
@@ -235,11 +214,10 @@ export default function AdminDashboardView({ session }) {
     if (reason === null) return; // User cancelled
 
     try {
-      const res = await fetch(`/api/admin/reject/${id}`, {
+      const res = await apiFetch(`admin/reject/${id}`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${session?.token}`,
         },
         body: JSON.stringify({ reason }),
       });
@@ -266,11 +244,10 @@ export default function AdminDashboardView({ session }) {
     }
 
     try {
-      const res = await fetch(`/api/admin/reset-pin/${id}`, {
+      const res = await apiFetch(`admin/reset-pin/${id}`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${session?.token}`,
         },
         body: JSON.stringify({ newPin }),
       });
@@ -290,11 +267,8 @@ export default function AdminDashboardView({ session }) {
     if (!confirm(`Deactivate ${name}? They will not be able to clock in/out.`))
       return;
     try {
-      const res = await fetch(`/api/admin/deactivate/${id}`, {
+      const res = await apiFetch(`admin/deactivate/${id}`, {
         method: "POST",
-        headers: {
-          Authorization: `Bearer ${session?.token}`,
-        },
       });
       if (res.ok) {
         showMessage(`${name} deactivated`, "success");
@@ -311,11 +285,8 @@ export default function AdminDashboardView({ session }) {
   const handleReactivate = async (id, name) => {
     if (!confirm(`Reactivate ${name}?`)) return;
     try {
-      const res = await fetch(`/api/admin/reactivate/${id}`, {
+      const res = await apiFetch(`admin/reactivate/${id}`, {
         method: "POST",
-        headers: {
-          Authorization: `Bearer ${session?.token}`,
-        },
       });
       if (res.ok) {
         showMessage(`${name} reactivated`, "success");
@@ -332,11 +303,7 @@ export default function AdminDashboardView({ session }) {
   const exportToExcel = async () => {
     try {
       setLoading(true);
-      const res = await fetch(`/api/admin/export`, {
-        headers: {
-          Authorization: `Bearer ${session?.token}`,
-        },
-      });
+      const res = await apiFetch(`admin/export`);
       if (res.ok) {
         const blob = await res.blob();
         const url = window.URL.createObjectURL(blob);
@@ -364,11 +331,7 @@ export default function AdminDashboardView({ session }) {
   // Export specific employee logs (Now correctly used)
   const exportEmployeeLogs = async (employeeId, employeeName) => {
     try {
-      const res = await fetch(`/api/admin/export-employee/${employeeId}`, {
-        headers: {
-          Authorization: `Bearer ${session?.token}`,
-        },
-      });
+      const res = await apiFetch(`admin/export-employee/${employeeId}`);
       if (res.ok) {
         const blob = await res.blob();
         const url = window.URL.createObjectURL(blob);
@@ -392,11 +355,10 @@ export default function AdminDashboardView({ session }) {
   // Send notification email
   const sendNotification = async (employeeId, subject, message) => {
     try {
-      const res = await fetch(`/api/admin/notify/${employeeId}`, {
+      const res = await apiFetch(`admin/notify/${employeeId}`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${session?.token}`,
         },
         body: JSON.stringify({ subject, message }),
       });

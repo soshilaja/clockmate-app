@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { cachePin } from "../utils/indexedDB";
-// import { syncEvents } from "../utils/syncManager";
+import { apiFetch, saveSession } from "../utils/session";
 
 export default function LoginView({ onLogin }) {
   const [pin, setPin] = useState("");
@@ -20,10 +19,8 @@ export default function LoginView({ onLogin }) {
     setError("");
 
     try {
-      // const API_URL = import.meta.env.VITE_API_URL;
-      const res = await fetch(`/api/auth/login`, {
+      const res = await apiFetch("auth/login", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ pin }),
       });
 
@@ -39,23 +36,13 @@ export default function LoginView({ onLogin }) {
         throw new Error("Login failed: Invalid response data.");
       }
 
-      // ✅ Cache PIN for offline use
-      await cachePin(pin, result.data.userId, result.data.name);
-
-      // ✅ Save a proper session object in localStorage
-      const session = {
-        user: {
-          userId: result.data.userId,
-          name: result.data.name,
-          role: result.data.role || "employee",
-        },
-      };
-      localStorage.setItem("session", JSON.stringify(session));
-
-      // Keep existing onLogin callback (for backward compatibility)
-      if (onLogin) {
-        onLogin(result.data.userId, result.data.name);
-      }
+      saveSession({
+        userId: result.data.userId,
+        name: result.data.name,
+        role: result.data.role || "employee",
+        token: result.data.token,
+      });
+      if (onLogin) onLogin();
 
       // ✅ Redirect after login
       navigate("/dashboard");
@@ -67,7 +54,6 @@ export default function LoginView({ onLogin }) {
     }
   };
 
-  // ⬇️ The rest of your UI stays 100% unchanged ⬇️
   return (
     <div className="min-h-screen bg-linear-to-br from-amber-100 via-yellow-200 to-amber-300 flex items-center justify-center p-4">
       <div className="w-full max-w-md">
